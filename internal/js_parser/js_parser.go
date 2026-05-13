@@ -17093,7 +17093,27 @@ func (p *parser) handleIdentifier(loc logger.Loc, e *js_ast.EIdentifier, opts id
 		}
 	}
 
-	// Substitute a namespace export reference now if appropriate
+	// Handle assignments to namespace exports from sibling namespaces. References
+	// from other namespace blocks don't end up in "isExportedInsideNamespace".
+	if opts.assignTarget != js_ast.AssignTargetNone && p.enclosingNamespaceArgRef != nil {
+		name := p.symbols[ref.InnerIndex].OriginalName
+		if ns := p.currentScope.TSNamespace; ns != nil {
+			if member, ok := ns.ExportedMembers[name]; ok {
+				if _, ok := member.Data.(*js_ast.TSNamespaceMemberProperty); ok {
+					p.recordUsage(*p.enclosingNamespaceArgRef)
+					propertyAccess := p.dotOrMangledPropVisit(js_ast.Expr{Loc: loc, Data: &js_ast.EIdentifier{Ref: *p.enclosingNamespaceArgRef}}, name, loc)
+					if p.tsNamespaceTarget == e {
+						p.tsNamespaceTarget = propertyAccess
+					}
+					return js_ast.Expr{Loc: loc, Data: propertyAccess}
+				}
+			}
+		}
+	}
+
+	// Substitute a namespace export reference now if appropriate. This must
+	// also be done when assigning to the reference because TypeScript namespace
+	// exports are properties on the namespace object, not local variables.
 	if p.options.ts.Parse {
 		if nsRef, ok := p.isExportedInsideNamespace[ref]; ok {
 			name := p.symbols[ref.InnerIndex].OriginalName

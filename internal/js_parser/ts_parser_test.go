@@ -1526,6 +1526,20 @@ var f;
 ((f) => {
 })(f || (f = {}));
 `)
+
+	expectPrintedTS(t, `
+		namespace ns { export var x = 0 }
+		namespace ns { log(x); x = 1; x++ }
+	`, `var ns;
+((ns) => {
+  ns.x = 0;
+})(ns || (ns = {}));
+((ns) => {
+  log(ns.x);
+  ns.x = 1;
+  ns.x++;
+})(ns || (ns = {}));
+`)
 }
 
 func TestTSNamespaceDestructuring(t *testing.T) {
